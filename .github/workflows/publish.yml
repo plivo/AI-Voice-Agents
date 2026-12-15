@@ -1,12 +1,8 @@
-name: Publish plivo-agent to PyPI
+name: Publish to PyPI
 
 on:
   release:
     types: [published]
-
-defaults:
-  run:
-    working-directory: plivo-agent
 
 jobs:
   publish:
@@ -24,5 +20,3 @@ jobs:
       - run: uv run pytest
       - run: uv build
       - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: plivo-agent/dist

@@ -1,18 +1,12 @@
-name: plivo-agent CI
+name: CI
 
 on:
   pull_request:
-    paths: [plivo-agent/**, render.yaml, .github/workflows/plivo-agent-*.yml]
   push:
     branches: [main]
-    paths: [plivo-agent/**, render.yaml, .github/workflows/plivo-agent-*.yml]
 
 permissions:
   contents: read
-
-defaults:
-  run:
-    working-directory: plivo-agent
 
 jobs:
   test:

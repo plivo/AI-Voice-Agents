@@ -1,7 +1,7 @@
 """Calls a patient to confirm an appointment.
 
-Serve:  python examples/appointment.py
-Dial:   python examples/appointment.py +14155550100   (needs PLIVO_NUMBER and PLIVO_AUTH_ID)
+Serve:  python examples/outbound_appointment.py
+Dial:   python examples/outbound_appointment.py +14155550100   (needs PLIVO_NUMBER and PLIVO_AUTH_ID)
 """
 
 import os
