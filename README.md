@@ -72,3 +72,7 @@ Version 0.1.0 is an early release. Inbound and outbound calls have been run on l
 ## Earlier examples
 
 This repository used to hold standalone demo servers for Deepgram, OpenAI Realtime and Google Live. They are kept at the [`legacy-demos`](https://github.com/plivo/AI-Voice-Agents/tree/legacy-demos) tag. The Google Live examples have their own repositories: [Python](https://github.com/plivo/Google-Live-API-Python) and [NodeJS](https://github.com/plivo/Google-Live-API-NodeJS).
+
+## License
+
+[MIT](LICENSE)
