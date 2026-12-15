@@ -12,7 +12,7 @@ export PLIVO_AUTH_TOKEN=...                 # every agent
 export PLIVO_AUTH_ID=...                    # outbound agents only
 export PUBLIC_URL=https://your-server.example.com
 export DEEPGRAM_API_KEY=... OPENAI_API_KEY=... CARTESIA_API_KEY=...
-python examples/appointment.py
+python examples/outbound_appointment.py
 ```
 
 The server needs a public HTTPS address, given as `public_url`. In the Plivo console, set your number's answer URL to that address followed by `/answer`. Then call the number.
@@ -50,8 +50,8 @@ Plivo signs every request with your auth token. The agent checks that signature 
 
 | File | Direction | What the agent does |
 |---|---|---|
-| `examples/appointment.py` | outbound | Calls a patient to confirm an appointment. |
-| `examples/calisthenics_trial.py` | inbound | Answers a studio's line and books a free trial class through a tool. |
+| `examples/outbound_appointment.py` | outbound | Calls a patient to confirm an appointment. |
+| `examples/inbound_receptionist.py` | inbound | Answers a studio's line and books a free trial class through a tool. |
 
 ## Options
 
@@ -63,8 +63,12 @@ Plivo signs every request with your auth token. The agent checks that signature 
 
 ## Deploy
 
-The agent runs as one container with no database. [docs/deploy.md](docs/deploy.md) has the settings, the `Dockerfile` usage, a Render button, an AWS template and measured sizes.
+The agent runs as one container with no database. [docs/deploy.md](docs/deploy.md) has the settings, the `Dockerfile` usage, an AWS template and measured sizes.
 
 ## Status
 
 Version 0.1.0 is an early release. Inbound and outbound calls have been run on live Plivo numbers.
+
+## Earlier examples
+
+This repository used to hold standalone demo servers for Deepgram, OpenAI Realtime and Google Live. They are kept at the [`legacy-demos`](https://github.com/plivo/AI-Voice-Agents/tree/legacy-demos) tag. The Google Live examples have their own repositories: [Python](https://github.com/plivo/Google-Live-API-Python) and [NodeJS](https://github.com/plivo/Google-Live-API-NodeJS).

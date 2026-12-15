@@ -1,6 +1,6 @@
 """Answers a calisthenics studio's phone line and books a free trial class.
 
-Serve:  python examples/calisthenics_trial.py
+Serve:  python examples/inbound_receptionist.py
 Then set your Plivo number's answer URL to PUBLIC_URL followed by /answer.
 """
 

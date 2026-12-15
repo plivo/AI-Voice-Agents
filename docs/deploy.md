@@ -22,7 +22,7 @@ The `Dockerfile` at the root of this repository builds an image from one agent f
 docker build --build-arg AGENT=my_agent.py --build-arg PROVIDERS=deepgram,openai,cartesia -t my-agent .
 ```
 
-Left alone, it builds `examples/calisthenics_trial.py`. The agent file must call `agent.run()` with no port, so the platform's `PORT` is used.
+Left alone, it builds `examples/inbound_receptionist.py`. The agent file must call `agent.run()` with no port, so the platform's `PORT` is used.
 
 ## Run it with Docker
 
@@ -32,26 +32,6 @@ docker run --env-file .env -p 8000:8000 my-agent
 
 `.env` holds the settings from the table above. On your own machine, `cloudflared tunnel --url http://localhost:8000` gives a public address for as long as it runs. Put that address in `PUBLIC_URL` before you start the container.
 
-## Render
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/plivo/AI-Voice-Agents)
-
-**Status.** Not yet deployed on a live Render account. The first deploy should check that the build finishes, that the service goes live on `/health`, and that a call to the number is answered.
-
-The button reads `render.yaml` at the root of this repository: one web service built from the `Dockerfile` in this folder, which runs `examples/calisthenics_trial.py`. To run your own agent, fork the repository, change the example or the `AGENT` default in the `Dockerfile`, and point the button at your fork.
-
-1. Press the button and sign in to Render.
-2. Enter the four values the Blueprint asks for: `PLIVO_AUTH_TOKEN` and the three model keys the example reads.
-3. Wait for the service to go live. Its address is `https://<name>.onrender.com`.
-4. In the Plivo console, set your number's answer URL to that address followed by `/answer`.
-
-| Setting | Value |
-|---|---|
-| `PUBLIC_URL` | Set by the start command from `RENDER_EXTERNAL_URL`, the service's own address |
-| `PORT` | Set by Render. The agent listens on it |
-| Health check path | `/health` |
-| Plan | `starter`. The free plan sleeps after 15 minutes with no traffic and takes about a minute to wake, so the first call after a quiet spell fails |
-| Automatic deploys | Off, so a push to the repository does not replace the container during a call |
 
 ## AWS
 
