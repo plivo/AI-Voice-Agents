@@ -1,4 +1,4 @@
-# Deploy
+# Deploy on AWS
 
 The agent is one container. It keeps nothing between calls, so it needs no database and no disk. It needs a public HTTPS address that Plivo can reach, and it must stay running: a call arrives at any time.
 
@@ -12,7 +12,7 @@ The agent is one container. It keeps nothing between calls, so it needs no datab
 | Keys for your models | Whatever your agent file reads, such as `DEEPGRAM_API_KEY`. |
 | `PORT` | The port to listen on. Most platforms set it. 8000 when unset. |
 | Health check | `GET /health`, which answers 200. |
-| Answer URL | In the Plivo console, set your number's answer URL to `PUBLIC_URL` followed by `/answer`, method POST. |
+| Answer URL | `PUBLIC_URL` followed by `/answer`, set on your number's Plivo application. See step 6 of the [README](../README.md). |
 
 ## Build the image
 
@@ -57,7 +57,11 @@ docker run --env-file .env -p 8000:8000 my-agent
    aws cloudformation describe-stacks --stack-name plivo-agent --query "Stacks[0].Outputs"
    ```
 
-3. In the Plivo console, set your number's answer URL to the `AnswerUrl` output.
+3. Point your number's Plivo application at the `AnswerUrl` output:
+
+   ```sh
+   plivo account applications update <app_id> --answer-url <AnswerUrl> --yes
+   ```
 
 - **Architecture.** The template runs ARM64, which is what `docker build` makes on Apple Silicon. For an image built on Intel or AMD, add `Architecture=X86_64`.
 - **Other model providers.** The template names the three keys the example reads. For other providers, rename those parameters and the matching lines under `Keys` and `Task`.

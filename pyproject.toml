@@ -18,7 +18,7 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/plivo/AI-Voice-Agents"
-Documentation = "https://github.com/plivo/AI-Voice-Agents/blob/main/docs/deploy.md"
+Documentation = "https://github.com/plivo/AI-Voice-Agents/blob/main/README.md"
 
 [dependency-groups]
 dev = ["pytest>=8", "httpx>=0.27"]
