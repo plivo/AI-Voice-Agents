@@ -2,6 +2,7 @@
 
 import json
 import sys
+import threading
 from typing import ClassVar
 
 import pytest
@@ -163,14 +164,21 @@ def test_dialing_without_a_plivo_credential_names_the_missing_one(monkeypatch):
         ("outbound", "You have just called this person.", "Hello!"),
     ],
 )
-def test_the_agent_speaks_first_knowing_who_called_whom(direction, told, first_words):
+def test_the_agent_speaks_first_knowing_who_called_whom_and_ends_the_call_on_hang_up(direction, told, first_words):
     ToneTTS.said.clear()
+    call_ended = threading.Event()
+    sink = logger.add(lambda line: "Call ended" in line and call_ended.set())
     with TestClient(make_agent(direction).app).websocket_connect("/ws", headers=STREAM_SIGNED) as plivo:
         plivo.send_json(PLIVO_START)
         plivo.send_json({"event": "media", "media": {"payload": ""}})
 
         played = plivo.receive_json()
+        plivo.close()
+        # Leaving now would let the test client cancel the agent while it is still ending the call.
+        hung_up_cleanly = call_ended.wait(timeout=5)
 
+    logger.remove(sink)
+    assert hung_up_cleanly
     assert ScriptedLLM.asked[-1][0]["content"].startswith(told)
     assert ToneTTS.said[0] == first_words
     assert f'You have already said "{first_words}"' in ScriptedLLM.asked[-1][0]["content"]
