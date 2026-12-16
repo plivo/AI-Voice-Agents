@@ -167,7 +167,7 @@ Plivo signs every request with your auth token. The agent checks that signature 
 
 ## Status
 
-Version 0.1.0 is an early release, [on PyPI](https://pypi.org/project/plivo-voice-agent/). Inbound and outbound calls have been run on live Plivo numbers. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Version 0.2.0 is an early release, [on PyPI](https://pypi.org/project/plivo-voice-agent/). Inbound and outbound calls have been run on live Plivo numbers. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Earlier examples
 
