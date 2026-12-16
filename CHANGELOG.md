@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (not yet released)
+## 0.1.0 (16 December 2026)
 
 - `Agent` serves an inbound or outbound Plivo phone agent on Pipecat with your own speech-to-text, language and voice models.
 - The answer URL and the audio stream accept only requests with a valid Plivo V3 signature.
