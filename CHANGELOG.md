@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 (not yet released)
+
+- The agent speaks with Koyal, Plivo's own voice model, when no `tts` is given. Pass `tts` to use another provider.
+- Needs Pipecat 1.18 or later, the first release with the Koyal service.
+
 ## 0.1.0 (16 December 2026)
 
 - `Agent` serves an inbound or outbound Plivo phone agent on Pipecat with your own speech-to-text, language and voice models.

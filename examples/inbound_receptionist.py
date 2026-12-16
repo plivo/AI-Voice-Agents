@@ -7,7 +7,6 @@ Then set your Plivo number's answer URL to PUBLIC_URL followed by /answer.
 import os
 
 from loguru import logger
-from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.deepgram.stt import DeepgramSTTService
 from pipecat.services.llm_service import FunctionCallParams
 from pipecat.services.openai.llm import OpenAILLMService
@@ -40,10 +39,6 @@ agent = Agent(
     tools=[book_trial],
     stt=lambda: DeepgramSTTService(api_key=os.environ["DEEPGRAM_API_KEY"]),
     llm=lambda: OpenAILLMService(api_key=os.environ["OPENAI_API_KEY"]),
-    tts=lambda: CartesiaTTSService(
-        api_key=os.environ["CARTESIA_API_KEY"],
-        settings=CartesiaTTSService.Settings(voice="86e30c1d-714b-4074-a1f2-1cb6b552fb49"),
-    ),
 )
 
 if __name__ == "__main__":

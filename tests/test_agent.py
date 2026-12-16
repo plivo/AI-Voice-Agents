@@ -17,6 +17,7 @@ from pipecat.frames.frames import (
     TTSAudioRawFrame,
 )
 from pipecat.services.llm_service import LLMService
+from pipecat.services.plivo.tts import PlivoTTSService
 from pipecat.services.stt_service import STTService
 from pipecat.services.tts_service import TTSService
 
@@ -58,14 +59,14 @@ class ToneTTS(TTSService):
         yield TTSAudioRawFrame(audio=b"\x00\x01" * 800, sample_rate=8000, num_channels=1, context_id=context_id)
 
 
-def make_agent(direction):
+def make_agent(direction, tts=ToneTTS):
     return Agent(
         prompt="Confirm the appointment.",
         direction=direction,
         public_url="https://bot.test",
         stt=SilentSTT,
         llm=ScriptedLLM,
-        tts=ToneTTS,
+        tts=tts,
     )
 
 
@@ -148,6 +149,20 @@ def test_the_signature_matches_plivos_own(query, form, expected):
 
 def test_the_prompt_follows_the_voice_rules(agent):
     assert agent._instructions == f"{VOICE_RULES}\n\nConfirm the appointment."
+
+
+def test_an_agent_given_no_voice_speaks_with_koyal_on_the_plivo_account():
+    koyal = make_agent("inbound", tts=None)._build_tts()
+
+    assert isinstance(koyal, PlivoTTSService)
+    assert koyal._url == "wss://api.plivo.com/v1/Account/auth-id/TTS/Realtime"
+
+
+def test_an_agent_given_no_voice_names_the_plivo_credential_koyal_needs(monkeypatch):
+    monkeypatch.delenv("PLIVO_AUTH_ID")
+
+    with pytest.raises(KeyError, match="PLIVO_AUTH_ID"):
+        make_agent("inbound", tts=None)
 
 
 def test_dialing_without_a_plivo_credential_names_the_missing_one(monkeypatch):

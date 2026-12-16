@@ -1,6 +1,6 @@
 [project]
 name = "plivo-voice-agent"
-version = "0.1.0"
+version = "0.2.0"
 description = "A working Plivo phone agent on Pipecat: bring your own speech, language and voice models."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -14,7 +14,7 @@ classifiers = [
     "Topic :: Communications :: Telephony",
 ]
 dependencies = [
-    "pipecat-ai[websocket,silero]>=1.16,<2",
+    "pipecat-ai[websocket,silero]>=1.18,<2",
     "uvicorn>=0.30",
 ]
 
