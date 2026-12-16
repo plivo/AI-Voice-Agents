@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 (16 December 2026)
+
+- An agent whose `public_url` is plain `http://` streams over `ws://` and accepts that signed address, so it can be tested on a local machine without a tunnel.
+
 ## 0.2.1 (16 December 2026)
 
 - The audio stream accepts the `wss://` address Plivo now signs. Earlier versions knew only the older `http://` form and would refuse the call's audio.

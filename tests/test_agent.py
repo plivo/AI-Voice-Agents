@@ -59,11 +59,11 @@ class ToneTTS(TTSService):
         yield TTSAudioRawFrame(audio=b"\x00\x01" * 800, sample_rate=8000, num_channels=1, context_id=context_id)
 
 
-def make_agent(direction, tts=ToneTTS):
+def make_agent(direction, tts=ToneTTS, public_url="https://bot.test"):
     return Agent(
         prompt="Confirm the appointment.",
         direction=direction,
-        public_url="https://bot.test",
+        public_url=public_url,
         stt=SilentSTT,
         llm=ScriptedLLM,
         tts=tts,
@@ -97,6 +97,14 @@ def test_the_answer_tells_plivo_to_stream_the_call_to_the_public_address(agent):
 
     assert 'contentType="audio/x-mulaw;rate=8000"' in answer.text
     assert ">wss://bot.test/ws</Stream>" in answer.text
+
+
+def test_an_agent_on_plain_http_streams_the_call_over_plain_ws():
+    agent = make_agent("inbound", public_url="http://localhost:8000")
+
+    answer = TestClient(agent.app).post("/answer", headers=signed("http://localhost:8000/answer"))
+
+    assert ">ws://localhost:8000/ws</Stream>" in answer.text
 
 
 def test_a_served_agent_does_not_log_what_is_said_on_calls(agent, monkeypatch, capsys):
@@ -177,14 +185,22 @@ def test_dialing_without_a_plivo_credential_names_the_missing_one(monkeypatch):
     ],
 )
 # Plivo signs the stream's own address, and signed its http form until 23 November 2026.
-@pytest.mark.parametrize("signed_address", ["wss://bot.test/ws", "http://bot.test/ws"])
+@pytest.mark.parametrize(
+    ("public_url", "signed_address"),
+    [
+        ("https://bot.test", "wss://bot.test/ws"),
+        ("https://bot.test", "http://bot.test/ws"),
+        ("http://bot.test", "ws://bot.test/ws"),
+    ],
+)
 def test_the_agent_speaks_first_knowing_who_called_whom_and_ends_the_call_on_hang_up(
-    direction, told, first_words, signed_address
+    direction, told, first_words, public_url, signed_address
 ):
     ToneTTS.said.clear()
     call_ended = threading.Event()
     sink = logger.add(lambda line: "Call ended" in line and call_ended.set())
-    with TestClient(make_agent(direction).app).websocket_connect("/ws", headers=signed(signed_address)) as plivo:
+    agent = make_agent(direction, public_url=public_url)
+    with TestClient(agent.app).websocket_connect("/ws", headers=signed(signed_address)) as plivo:
         plivo.send_json(PLIVO_START)
         plivo.send_json({"event": "media", "media": {"payload": ""}})
 

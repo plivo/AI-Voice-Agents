@@ -115,9 +115,10 @@ class Agent:
     def _build_app(self) -> FastAPI:
         app = FastAPI()
 
-        address = self._public_url.split("://", 1)[1]
-        # Plivo signs the stream's own wss address, and signed its http form until 23 November 2026.
-        stream_urls = [f"{scheme}://{address}{STREAM_PATH}" for scheme in ("wss", "http", "https")]
+        scheme, address = self._public_url.split("://", 1)
+        stream_scheme = "ws" if scheme == "http" else "wss"
+        # Plivo signs the stream's own address, and signed its http form until 23 November 2026.
+        stream_urls = [f"{signed}://{address}{STREAM_PATH}" for signed in (stream_scheme, "http", "https")]
 
         @app.get(HEALTH_PATH)
         async def health() -> Response:
@@ -129,7 +130,7 @@ class Agent:
             form = parse_qsl((await request.body()).decode(), keep_blank_values=True)
             if not is_from_plivo(self._auth_token, [self._public_url + ANSWER_PATH], request.headers, query, form):
                 return Response("not signed by Plivo", status_code=403)
-            xml = ANSWER_XML.format(stream_url=f"wss://{address}{STREAM_PATH}")
+            xml = ANSWER_XML.format(stream_url=f"{stream_scheme}://{address}{STREAM_PATH}")
             return Response(xml, media_type="application/xml")
 
         @app.websocket(STREAM_PATH)
