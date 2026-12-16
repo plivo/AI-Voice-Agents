@@ -78,9 +78,6 @@ def signed(url, form=()):
     }
 
 
-STREAM_SIGNED = signed("http://bot.test/ws")
-
-
 @pytest.fixture(autouse=True)
 def plivo_credentials(monkeypatch):
     monkeypatch.setenv("PLIVO_AUTH_ID", "auth-id")
@@ -179,11 +176,15 @@ def test_dialing_without_a_plivo_credential_names_the_missing_one(monkeypatch):
         ("outbound", "You have just called this person.", "Hello!"),
     ],
 )
-def test_the_agent_speaks_first_knowing_who_called_whom_and_ends_the_call_on_hang_up(direction, told, first_words):
+# Plivo signs the stream's own address, and signed its http form until 23 November 2026.
+@pytest.mark.parametrize("signed_address", ["wss://bot.test/ws", "http://bot.test/ws"])
+def test_the_agent_speaks_first_knowing_who_called_whom_and_ends_the_call_on_hang_up(
+    direction, told, first_words, signed_address
+):
     ToneTTS.said.clear()
     call_ended = threading.Event()
     sink = logger.add(lambda line: "Call ended" in line and call_ended.set())
-    with TestClient(make_agent(direction).app).websocket_connect("/ws", headers=STREAM_SIGNED) as plivo:
+    with TestClient(make_agent(direction).app).websocket_connect("/ws", headers=signed(signed_address)) as plivo:
         plivo.send_json(PLIVO_START)
         plivo.send_json({"event": "media", "media": {"payload": ""}})
 

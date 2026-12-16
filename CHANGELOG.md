@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (16 December 2026)
+
+- The audio stream accepts the `wss://` address Plivo now signs. Earlier versions knew only the older `http://` form and would refuse the call's audio.
+
 ## 0.2.0 (16 December 2026)
 
 - The agent speaks with Koyal, Plivo's own voice model, when no `tts` is given. Pass `tts` to use another provider.
