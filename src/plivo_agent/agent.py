@@ -116,8 +116,8 @@ class Agent:
         app = FastAPI()
 
         address = self._public_url.split("://", 1)[1]
-        # Plivo signs the stream's address as http, whatever scheme the stream itself uses.
-        stream_urls = [f"{scheme}://{address}{STREAM_PATH}" for scheme in ("http", "https")]
+        # Plivo signs the stream's own wss address, and signed its http form until 23 November 2026.
+        stream_urls = [f"{scheme}://{address}{STREAM_PATH}" for scheme in ("wss", "http", "https")]
 
         @app.get(HEALTH_PATH)
         async def health() -> Response:

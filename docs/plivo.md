@@ -36,7 +36,7 @@ The agent builds the signed address from `public_url`, not from the request's Ho
 
 - `https://host` and `https://host/` are different addresses to Plivo. Give `public_url` with no slash at the end.
 - The answer URL is always `public_url` followed by `/answer`.
-- For the WebSocket, Plivo signs the address as `http://host/ws`, without the query, even though the stream is `wss`. This was measured on real requests in November 2026 and differs from what Plivo's docs describe.
+- For the WebSocket, Plivo signs the stream's own address, `wss://host/ws`. Before 23 November 2026 it signed `http://host/ws`, and the agent accepts both.
 
 The headers are `X-Plivo-Signature-V3`, `X-Plivo-Signature-Ma-V3` and `X-Plivo-Signature-V3-Nonce`. `src/plivo_agent/signature.py` is the whole check, in under 30 lines, and its output matches `validate_v3_signature` in Plivo's Python SDK.
 
