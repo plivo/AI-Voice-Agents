@@ -37,7 +37,7 @@ Other systems: [Plivo CLI install](https://github.com/plivo/plivo-cli#install), 
 git clone https://github.com/plivo/AI-Voice-Agents.git
 cd AI-Voice-Agents
 python -m venv .venv && source .venv/bin/activate
-pip install plivo-agent "pipecat-ai[deepgram,openai,cartesia]"
+pip install plivo-voice-agent "pipecat-ai[deepgram,openai,cartesia]"
 ```
 
 The clone is only for the examples and `.env.example`. The names in the brackets are the model providers your agent imports. Pipecat has [many more](https://docs.pipecat.ai/server/services/supported-services).
@@ -151,7 +151,7 @@ The agent is one container with no database. [docs/aws.md](docs/aws.md) has the 
 
 ## Status
 
-Version 0.1.0 is an early release, [on PyPI](https://pypi.org/project/plivo-agent/). Inbound and outbound calls have been run on live Plivo numbers. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Version 0.1.0 is an early release, [on PyPI](https://pypi.org/project/plivo-voice-agent/). Inbound and outbound calls have been run on live Plivo numbers. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Earlier examples
 
