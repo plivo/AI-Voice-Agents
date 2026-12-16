@@ -14,7 +14,7 @@ classifiers = [
     "Topic :: Communications :: Telephony",
 ]
 dependencies = [
-    "pipecat-ai[websocket,silero,local-smart-turn-v3]>=1.16,<2",
+    "pipecat-ai[websocket,silero]>=1.16,<2",
     "uvicorn>=0.30",
 ]
 
