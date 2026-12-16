@@ -6,6 +6,7 @@ import os
 import sys
 import urllib.request
 from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Literal
 from urllib.parse import parse_qsl
@@ -22,6 +23,7 @@ from pipecat.processors.aggregators.llm_response_universal import LLMContextAggr
 from pipecat.runner.utils import parse_telephony_websocket
 from pipecat.serializers.plivo import PlivoFrameSerializer
 from pipecat.services.llm_service import FunctionCallParams, LLMService
+from pipecat.services.plivo.tts import PlivoTTSService
 from pipecat.services.stt_service import STTService
 from pipecat.services.tts_service import TTSService
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
@@ -60,6 +62,7 @@ class Agent:
     """One phone agent that either answers calls or places them. Each call gets its own models, so pass functions that build them.
 
     public_url is the https address Plivo reaches this server at. PLIVO_AUTH_TOKEN must be set: it proves a request is Plivo's.
+    Without tts the agent speaks with Koyal, Plivo's own voice model, which also needs PLIVO_AUTH_ID.
     """
 
     def __init__(
@@ -70,7 +73,7 @@ class Agent:
         public_url: str,
         stt: Callable[[], STTService],
         llm: Callable[[], LLMService],
-        tts: Callable[[], TTSService],
+        tts: Callable[[], TTSService] | None = None,
         tools: Sequence[Callable] = (),
         turn_strategies: UserTurnStrategies | None = None,
         voice_rules: str = VOICE_RULES,
@@ -82,7 +85,8 @@ class Agent:
         self._opening_line = OPENING_LINE[direction]
         told = CALL_CONNECTED.format(who_called=WHO_CALLED[direction], opening=self._opening_line)
         self._call_connected = {"role": "developer", "content": told}
-        self._build_stt, self._build_llm, self._build_tts = stt, llm, tts
+        speaks = tts or partial(PlivoTTSService, auth_id=os.environ["PLIVO_AUTH_ID"], auth_token=self._auth_token)
+        self._build_stt, self._build_llm, self._build_tts = stt, llm, speaks
         self._tools = [end_call, *tools]
         self._turn_strategies = turn_strategies
         self.app = self._build_app()

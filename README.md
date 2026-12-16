@@ -1,6 +1,6 @@
 # plivo-voice-agent
 
-A working Plivo phone agent on [Pipecat](https://github.com/pipecat-ai/pipecat). You choose the speech-to-text, language and voice models and write a short prompt. The package answers the call, runs the conversation and hangs up.
+A working Plivo phone agent on [Pipecat](https://github.com/pipecat-ai/pipecat). You choose the speech-to-text and language models and write a short prompt. The agent speaks with [Koyal](https://www.plivo.com/docs/models/text-to-speech/overview), Plivo's own voice model, unless you give it another. The package answers the call, runs the conversation and hangs up.
 
 ```python
 agent = Agent(
@@ -9,7 +9,6 @@ agent = Agent(
     prompt="You answer the phone for a dental clinic. Book the caller an appointment.",
     stt=lambda: DeepgramSTTService(api_key=os.environ["DEEPGRAM_API_KEY"]),
     llm=lambda: OpenAILLMService(api_key=os.environ["OPENAI_API_KEY"]),
-    tts=lambda: CartesiaTTSService(api_key=os.environ["CARTESIA_API_KEY"], settings=...),
 )
 agent.run()
 ```
@@ -20,7 +19,7 @@ This page takes you from nothing to a call with your agent. It uses the [Plivo C
 
 - Python 3.12, 3.13 or 3.14. Pipecat does not run on 3.15 yet.
 - A [Plivo](https://www.plivo.com) account.
-- Keys for your models. The examples use Deepgram, OpenAI and Cartesia.
+- Keys for your models. The examples use Deepgram and OpenAI. The voice is Koyal, which uses your Plivo account and needs no extra key.
 - The Plivo CLI and `cloudflared`:
 
 ```sh
@@ -37,7 +36,7 @@ Other systems: [Plivo CLI install](https://github.com/plivo/plivo-cli#install), 
 git clone https://github.com/plivo/AI-Voice-Agents.git
 cd AI-Voice-Agents
 python -m venv .venv && source .venv/bin/activate
-pip install plivo-voice-agent "pipecat-ai[deepgram,openai,cartesia]"
+pip install plivo-voice-agent "pipecat-ai[deepgram,openai]"
 ```
 
 The clone is only for the examples and `.env.example`. The names in the brackets are the model providers your agent imports. Pipecat has [many more](https://docs.pipecat.ai/server/services/supported-services).
@@ -100,7 +99,7 @@ Call your number from any phone. The agent greets you and books a trial class. T
 
 ## 8. Make the agent call out
 
-An outbound agent runs the same way and dials when you ask it to. It needs `PLIVO_AUTH_ID` and `PLIVO_NUMBER`, the number it calls from, in `.env`.
+An outbound agent runs the same way and dials when you ask it to. It needs `PLIVO_NUMBER`, the number it calls from, in `.env`.
 
 ```sh
 python examples/outbound_appointment.py                  # terminal 1: serve
@@ -120,13 +119,34 @@ No Plivo application is needed for outbound calls: the agent gives Plivo its ans
 
 ## Options
 
-`direction` is required: `"inbound"` answers calls, `"outbound"` places them. `stt`, `llm` and `tts` are functions because every call needs its own copy of each model.
+`direction` is required: `"inbound"` answers calls, `"outbound"` places them. `stt` and `llm` are functions because every call needs its own copy of each model.
 
 | Argument | What it does |
 |---|---|
+| `tts` | The voice. Defaults to Koyal. See below to change the voice or the provider. |
 | `tools` | Your own functions the agent may call, written as Pipecat direct functions. `examples/inbound_receptionist.py` has one. |
 | `turn_strategies` | How the agent decides the caller has finished speaking. Defaults to Pipecat's local smart-turn model. |
 | `voice_rules` | The rules every phone agent is given before your prompt. See `voice_rules.md`. |
+
+### The voice
+
+`plivo tts voices` lists the Koyal voices. To pick one:
+
+```python
+from pipecat.services.plivo.tts import PlivoTTSService
+
+tts = lambda: PlivoTTSService(
+    auth_id=os.environ["PLIVO_AUTH_ID"],
+    auth_token=os.environ["PLIVO_AUTH_TOKEN"],
+    settings=PlivoTTSService.Settings(voice="3gVUACYdS3ibtu8qPruB"),
+)
+```
+
+Any other [Pipecat voice service](https://docs.pipecat.ai/server/services/supported-services) works the same way. Install its extra, such as `pipecat-ai[cartesia]`, and pass it as `tts`:
+
+```python
+tts = lambda: CartesiaTTSService(api_key=os.environ["CARTESIA_API_KEY"], settings=...)
+```
 
 ## Only Plivo can reach the agent
 
