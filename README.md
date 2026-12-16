@@ -18,7 +18,7 @@ This page takes you from nothing to a call with your agent. It uses the [Plivo C
 
 ## 1. What you need
 
-- Python 3.12 or later.
+- Python 3.12, 3.13 or 3.14. Pipecat does not run on 3.15 yet.
 - A [Plivo](https://www.plivo.com) account.
 - Keys for your models. The examples use Deepgram, OpenAI and Cartesia.
 - The Plivo CLI and `cloudflared`:
@@ -107,6 +107,8 @@ python examples/outbound_appointment.py                  # terminal 1: serve
 python examples/outbound_appointment.py +14155550100     # terminal 2: dial
 ```
 
+The second command prints Plivo's id for the call and the phone rings.
+
 In your own code:
 
 ```python
@@ -137,6 +139,7 @@ Plivo signs every request with your auth token. The agent checks that signature 
 | The caller hears an error or nothing, and the agent's terminal shows `403` on `/answer` | `PUBLIC_URL` is not the address Plivo called. The tunnel address changed, or one of the two has a trailing slash or a different path. |
 | No request reaches the agent at all | The tunnel is not running, or the number is not attached to the application. Check with `plivo numbers list`. |
 | The call connects but the agent is silent | A model key is missing or wrong. Run with `LOGURU_LEVEL=DEBUG` to see the provider's error. |
+| `address already in use` at start | Another program has port 8000. Start the agent with `PORT=8010 python ...` and the tunnel with `--url http://localhost:8010`. |
 | `KeyError: 'PLIVO_AUTH_TOKEN'` at start | `.env` was not loaded into the shell. Run the `set -a` line from step 7 again. |
 | An India number does not connect | The number has no accepted compliance application. See step 1. |
 
