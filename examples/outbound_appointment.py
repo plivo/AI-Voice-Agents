@@ -29,4 +29,5 @@ if __name__ == "__main__":
     if len(sys.argv) == 1:
         agent.run()
     else:
-        agent.call(sys.argv[1], from_number=os.environ["PLIVO_NUMBER"])
+        request_id = agent.call(sys.argv[1], from_number=os.environ["PLIVO_NUMBER"])
+        print(f"Dialing {sys.argv[1]}, Plivo request {request_id}")
