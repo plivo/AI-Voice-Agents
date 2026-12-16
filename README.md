@@ -145,10 +145,6 @@ Plivo signs every request with your auth token. The agent checks that signature 
 
 `plivo voice calls list` and `plivo ask --call-uuid <uuid> "Why did this call fail?"` show Plivo's side of a call.
 
-## Deploy on AWS
-
-The agent is one container with no database. [docs/aws.md](docs/aws.md) has the `Dockerfile` usage, the settings every deployment needs, measured sizes, and a CloudFormation template that runs the agent on Fargate behind CloudFront, at roughly $45 to $50 a month before traffic. The template passes AWS's checks but has not yet been run on a live account.
-
 ## Status
 
 Version 0.1.0 is an early release, [on PyPI](https://pypi.org/project/plivo-voice-agent/). Inbound and outbound calls have been run on live Plivo numbers. Changes are listed in [CHANGELOG.md](CHANGELOG.md).

@@ -25,5 +25,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uvx ruff check . && uvx ruff format --check .
-      - run: uvx cfn-lint deploy/aws/template.yaml
       - run: docker build -t plivo-agent .
