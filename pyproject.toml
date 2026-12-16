@@ -1,5 +1,5 @@
 [project]
-name = "plivo-agent"
+name = "plivo-voice-agent"
 version = "0.1.0"
 description = "A working Plivo phone agent on Pipecat: bring your own speech, language and voice models."
 readme = "README.md"
