@@ -1,4 +1,4 @@
-# plivo-agent
+# plivo-voice-agent
 
 A working Plivo phone agent on [Pipecat](https://github.com/pipecat-ai/pipecat). You choose the speech-to-text, language and voice models and write a short prompt. The package answers the call, runs the conversation and hangs up.
 
