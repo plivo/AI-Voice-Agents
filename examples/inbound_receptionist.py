@@ -9,7 +9,7 @@ import os
 from loguru import logger
 from pipecat.services.deepgram.stt import DeepgramSTTService
 from pipecat.services.llm_service import FunctionCallParams
-from pipecat.services.openai.llm import OpenAILLMService
+from pipecat.services.openai.responses.llm import OpenAIResponsesLLMService
 
 from plivo_agent import Agent
 
@@ -38,7 +38,10 @@ agent = Agent(
     public_url=os.environ["PUBLIC_URL"],
     tools=[book_trial],
     stt=lambda: DeepgramSTTService(api_key=os.environ["DEEPGRAM_API_KEY"]),
-    llm=lambda: OpenAILLMService(api_key=os.environ["OPENAI_API_KEY"]),
+    llm=lambda: OpenAIResponsesLLMService(
+        api_key=os.environ["OPENAI_API_KEY"],
+        settings=OpenAIResponsesLLMService.Settings(model="gpt-6.1-terra"),
+    ),
 )
 
 if __name__ == "__main__":

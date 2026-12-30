@@ -8,7 +8,10 @@ agent = Agent(
     public_url=os.environ["PUBLIC_URL"],
     prompt="You answer the phone for a dental clinic. Book the caller an appointment.",
     stt=lambda: DeepgramSTTService(api_key=os.environ["DEEPGRAM_API_KEY"]),
-    llm=lambda: OpenAILLMService(api_key=os.environ["OPENAI_API_KEY"]),
+    llm=lambda: OpenAIResponsesLLMService(
+        api_key=os.environ["OPENAI_API_KEY"],
+        settings=OpenAIResponsesLLMService.Settings(model="gpt-6.1-terra"),
+    ),
 )
 agent.run()
 ```
