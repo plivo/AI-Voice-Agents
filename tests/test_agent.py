@@ -27,6 +27,7 @@ from pipecat.services.llm_service import FunctionCallFromLLM, LLMService
 from pipecat.services.plivo.tts import PlivoTTSService
 from pipecat.services.stt_service import STTService
 from pipecat.services.tts_service import TTSService
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 
 from plivo_agent import VOICE_RULES, Agent, transfer_call
 from plivo_agent.signature import sign
@@ -113,7 +114,7 @@ TRANSFER_TOOLS = [
 ]
 
 
-def make_agent(direction, tts=ToneTTS, public_url="https://bot.test", llm=ScriptedLLM):
+def make_agent(direction, tts=ToneTTS, public_url="https://bot.test", llm=ScriptedLLM, strategies=UserTurnStrategies):
     return Agent(
         prompt="Confirm the appointment.",
         direction=direction,
@@ -122,6 +123,7 @@ def make_agent(direction, tts=ToneTTS, public_url="https://bot.test", llm=Script
         llm=llm,
         tts=tts,
         tools=TRANSFER_TOOLS,
+        turn_strategies=strategies,
     )
 
 
@@ -333,6 +335,25 @@ def test_the_agent_speaks_first_knowing_who_called_whom_and_ends_the_call_on_han
     assert played["event"] == "playAudio"
     assert played["media"]["contentType"] == "audio/x-mulaw"
     assert played["streamId"] == "stream-1"
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_each_call_gets_its_own_turn_strategies_unless_given_as_one_object(shared, call_ended):
+    built = []
+
+    def build():
+        built.append(UserTurnStrategies())
+        return built[-1]
+
+    agent = make_agent("inbound", strategies=build() if shared else build)
+    for _ in range(2):
+        call_ended.clear()
+        with TestClient(agent.app).websocket_connect("/ws", headers=signed("wss://bot.test/ws")) as plivo:
+            plivo.send_json(PLIVO_START)
+            plivo.close()
+            assert call_ended.wait(timeout=5)
+
+    assert len(built) == (1 if shared else 2)
 
 
 def test_the_agent_says_its_goodbye_and_then_leaves_the_call(call_ended):

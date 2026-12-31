@@ -112,7 +112,7 @@ class Agent:
         llm: Callable[[], LLMService],
         tts: Callable[[], TTSService] | None = None,
         tools: Sequence[Callable] = (),
-        turn_strategies: UserTurnStrategies | None = None,
+        turn_strategies: Callable[[], UserTurnStrategies] | UserTurnStrategies | None = None,
         voice_rules: str = VOICE_RULES,
     ) -> None:
         self._instructions = f"{voice_rules}\n\n{prompt}"
@@ -247,7 +247,7 @@ class Agent:
         llm.append_system_instruction(self._instructions)
         listening = LLMUserAggregatorParams(
             vad_analyzer=SileroVADAnalyzer(),
-            user_turn_strategies=self._turn_strategies,
+            user_turn_strategies=self._turn_strategies() if callable(self._turn_strategies) else self._turn_strategies,
             # A caller who says "hello?" into the opening silence would cancel the agent's first line.
             user_mute_strategies=[MuteUntilFirstBotCompleteUserMuteStrategy()],
         )
