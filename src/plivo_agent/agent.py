@@ -47,6 +47,7 @@ ANSWER_PATH = "/answer"
 TRANSFER_PATH = "/transfer"
 HEALTH_PATH = "/health"
 STREAM_PATH = "/ws"
+LARGEST_REQUEST = 64_000  # bytes, many times what Plivo sends about a call
 # Plivo's reply to "what do I do with this call": stream both directions of its audio to us.
 ANSWER_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <Response>
@@ -176,8 +177,14 @@ class Agent:
 
         async def call_from_plivo(request: Request, path: str) -> dict[str, str]:
             """What Plivo says about the call. Anyone else gets an error."""
+            body = b""
+            async for chunk in request.stream():
+                body += chunk
+                # Parsing a stranger's huge request would hold up the audio of every live call.
+                if len(body) > LARGEST_REQUEST:
+                    raise HTTPException(413, "larger than any request of Plivo's")
             query = parse_qsl(request.scope["query_string"].decode(), keep_blank_values=True)
-            form = parse_qsl((await request.body()).decode(), keep_blank_values=True)
+            form = parse_qsl(body.decode(), keep_blank_values=True)
             if not is_from_plivo(self._auth_token, [self._public_url + path], request.headers, query, form):
                 raise HTTPException(403, "not signed by Plivo")
             return dict(form)

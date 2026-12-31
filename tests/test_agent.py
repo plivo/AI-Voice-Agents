@@ -13,6 +13,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from fastapi.websockets import WebSocketDisconnect
+from httpx import ASGITransport, AsyncClient
 from loguru import logger
 from pipecat.frames.frames import (
     InterruptionFrame,
@@ -235,6 +236,22 @@ def test_a_request_plivo_did_not_sign_gets_no_answer_and_no_call(agent, headers)
     assert plivo.post("/transfer/+14155550100", headers=headers).status_code == 403
     with pytest.raises(WebSocketDisconnect), plivo.websocket_connect("/ws", headers=headers):
         pass
+
+
+def test_a_request_larger_than_any_of_plivos_is_refused_before_it_is_read_in_full(agent):
+    read = []
+
+    async def pieces():
+        for _ in range(100):
+            read.append(b"a&" * 5_000)
+            yield read[-1]
+
+    # TestClient would join the pieces into one.
+    stranger = AsyncClient(transport=ASGITransport(agent.app), base_url="https://bot.test")
+    answer = asyncio.run(stranger.post("/answer", content=pieces()))
+
+    assert answer.status_code == 413
+    assert len(read) < 10
 
 
 # Expected values were accepted by validate_v3_signature in Plivo's own Python SDK.
