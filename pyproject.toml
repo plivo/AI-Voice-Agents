@@ -1,6 +1,6 @@
 [project]
 name = "plivo-voice-agent"
-version = "0.2.2"
+version = "0.3.0"
 description = "A working Plivo phone agent on Pipecat: bring your own speech, language and voice models."
 readme = "README.md"
 requires-python = ">=3.12"
