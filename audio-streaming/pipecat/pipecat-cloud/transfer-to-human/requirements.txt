@@ -1,0 +1,2 @@
+plivo-voice-agent~=0.3.0
+pipecat-ai[deepgram,openai]

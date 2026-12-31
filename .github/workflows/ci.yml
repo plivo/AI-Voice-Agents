@@ -24,5 +24,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - run: python3 tools/sync-use-cases.py --check
       - run: uvx ruff check . && uvx ruff format --check .
       - run: docker build -t plivo-agent .

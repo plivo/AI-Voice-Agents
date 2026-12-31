@@ -1,0 +1,7 @@
+agent_name = "lead-collection"
+secret_set = "lead-collection"
+region = "us-west"
+websocket_auth = "token"  # only the answer server can start a call
+
+[scaling]
+min_agents = 1  # one agent is always ready, so the first caller does not wait
