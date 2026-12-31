@@ -1,16 +1,21 @@
 """A call from Plivo's side: the answer XML, then the agent's first words coming back as Plivo audio."""
 
+import asyncio
+import io
 import json
 import sys
 import threading
+import time
 from functools import partial
 from typing import ClassVar
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from fastapi.websockets import WebSocketDisconnect
 from loguru import logger
 from pipecat.frames.frames import (
+    InterruptionFrame,
     LLMContextFrame,
     LLMFullResponseEndFrame,
     LLMFullResponseStartFrame,
@@ -22,7 +27,7 @@ from pipecat.services.plivo.tts import PlivoTTSService
 from pipecat.services.stt_service import STTService
 from pipecat.services.tts_service import TTSService
 
-from plivo_agent import VOICE_RULES, Agent
+from plivo_agent import VOICE_RULES, Agent, transfer_call
 from plivo_agent.signature import sign
 
 PLIVO_START = {"event": "start", "start": {"streamId": "stream-1", "callId": "call-1"}}
@@ -75,6 +80,38 @@ class ToneTTS(TTSService):
         yield TTSAudioRawFrame(audio=b"\x00\x01" * 800, sample_rate=8000, num_channels=1, context_id=context_id)
 
 
+async def get_a_person(params):
+    """Put the caller through to a person."""
+    await transfer_call(params, "+14155550100", last_words="Putting you through now.")
+
+
+async def get_a_person_for_a_caller_who_talks_on(params):
+    """Put the caller through to a person. The caller says something more, so Pipecat cancels this tool."""
+    await params.llm.queue_frame(InterruptionFrame())
+    await get_a_person(params)
+
+
+async def get_a_person_again_and_again(params):
+    """The model asks a second time while Plivo is still answering, and a third time while the last words play."""
+    await asyncio.gather(get_a_person(params), get_a_person(params))
+    await get_a_person(params)
+
+
+async def get_a_person_after_a_wrong_number(params):
+    """Plivo refuses the first number, so the agent is still there to try another."""
+    with pytest.raises(OSError, match="400"):
+        await transfer_call(params, "+1", last_words="Putting you through now.")
+    await get_a_person(params)
+
+
+TRANSFER_TOOLS = [
+    get_a_person,
+    get_a_person_for_a_caller_who_talks_on,
+    get_a_person_again_and_again,
+    get_a_person_after_a_wrong_number,
+]
+
+
 def make_agent(direction, tts=ToneTTS, public_url="https://bot.test", llm=ScriptedLLM):
     return Agent(
         prompt="Confirm the appointment.",
@@ -83,6 +120,7 @@ def make_agent(direction, tts=ToneTTS, public_url="https://bot.test", llm=Script
         stt=SilentSTT,
         llm=llm,
         tts=tts,
+        tools=TRANSFER_TOOLS,
     )
 
 
@@ -113,6 +151,22 @@ def call_ended():
     logger.remove(sink)
 
 
+@pytest.fixture
+def sent_to_plivo(monkeypatch):
+    """The last request that Plivo's API accepted."""
+    sent = {}
+
+    def api(request, timeout):
+        time.sleep(0.1)  # as over a network, so that a call can go on meanwhile
+        if b'/transfer/+1"' in request.data:
+            raise OSError("HTTP Error 400: Bad Request")
+        sent.update(url=request.full_url, body=json.loads(request.data), authorization=request.headers["Authorization"])
+        return io.BytesIO(b'{"request_uuid": "req-1"}')
+
+    monkeypatch.setattr("urllib.request.urlopen", api)
+    return sent
+
+
 def test_the_answer_tells_plivo_to_stream_the_call_to_the_public_address(agent):
     call = {"To": "+14155550100", "CallUUID": "call-1"}
     headers = signed("https://bot.test/answer", form=call.items())
@@ -129,6 +183,15 @@ def test_an_agent_on_plain_http_streams_the_call_over_plain_ws():
     answer = TestClient(agent.app).post("/answer", headers=signed("http://localhost:8000/answer"))
 
     assert ">ws://localhost:8000/ws</Stream>" in answer.text
+
+
+def test_an_agent_included_in_another_app_answers_at_its_public_address():
+    app = FastAPI()
+    app.include_router(make_agent("inbound", public_url="https://bot.test/voice").app.router, prefix="/voice")
+
+    answer = TestClient(app).post("/voice/answer", headers=signed("https://bot.test/voice/answer"))
+
+    assert ">wss://bot.test/voice/ws</Stream>" in answer.text
 
 
 def test_a_served_agent_does_not_log_what_is_said_on_calls(agent, monkeypatch, capsys):
@@ -155,6 +218,7 @@ def test_a_request_plivo_did_not_sign_gets_no_answer_and_no_call(agent, headers)
     plivo = TestClient(agent.app)
 
     assert plivo.post("/answer", headers=headers).status_code == 403
+    assert plivo.post("/transfer/+14155550100", headers=headers).status_code == 403
     with pytest.raises(WebSocketDisconnect), plivo.websocket_connect("/ws", headers=headers):
         pass
 
@@ -253,31 +317,43 @@ def test_the_agent_says_its_goodbye_and_then_leaves_the_call(call_ended):
     assert ToneTTS.said == ["Hello, thanks for calling.", "See you on Thursday!"]
 
 
-def test_an_outbound_agent_asks_plivo_to_dial(monkeypatch):
-    sent = {}
+@pytest.mark.parametrize("tool", TRANSFER_TOOLS)
+def test_a_transferred_caller_hears_the_last_words_and_plivo_rings_the_person(tool, sent_to_plivo, call_ended):
+    ToneTTS.said.clear()
+    agent = make_agent("inbound", llm=partial(ToolCallingLLM, tool.__name__))
 
-    class Accepted:
-        def __enter__(self):
-            return self
+    with TestClient(agent.app).websocket_connect("/ws", headers=signed("wss://bot.test/ws")) as plivo:
+        plivo.send_json(PLIVO_START)
+        plivo.send_json({"event": "media", "media": {"payload": ""}})
+        left_by_itself = call_ended.wait(timeout=5)
 
-        def __exit__(self, *_):
-            return False
+    assert left_by_itself
+    assert ToneTTS.said == ["Hello, thanks for calling.", "Putting you through now."]
+    assert sent_to_plivo["url"] == "https://api.plivo.com/v1/Account/auth-id/Call/call-1/"
+    assert sent_to_plivo["body"] == {"legs": "aleg", "aleg_url": "https://bot.test/transfer/+14155550100"}
 
-        def read(self):
-            return b'{"request_uuid": "req-1"}'
 
-    def open_request(request, timeout):
-        sent.update(url=request.full_url, body=json.loads(request.data), authorization=request.headers["Authorization"])
-        return Accepted()
+@pytest.mark.parametrize("direction, business", [("inbound", "To"), ("outbound", "From")])
+def test_plivo_is_told_to_ring_the_person_showing_the_business_number(direction, business):
+    call = {"From": "14155550111", "To": "14155550111", business: "14065550199"}
+    headers = signed("https://bot.test/transfer/+14155550100", form=list(call.items()))
 
-    monkeypatch.setattr("urllib.request.urlopen", open_request)
+    answer = TestClient(make_agent(direction).app).post("/transfer/+14155550100", data=call, headers=headers)
 
+    assert '<Dial callerId="14065550199"><Number>+14155550100</Number></Dial>' in answer.text
+
+
+def test_an_outbound_agent_asks_plivo_to_dial(sent_to_plivo):
     request_id = make_agent("outbound").call("+14155550100", from_number="+14065550199")
 
     assert request_id == "req-1"
-    assert sent["url"] == "https://api.plivo.com/v1/Account/auth-id/Call/"
-    assert sent["body"] == {"to": "+14155550100", "from": "+14065550199", "answer_url": "https://bot.test/answer"}
-    assert sent["authorization"] == "Basic YXV0aC1pZDphdXRoLXRva2Vu"
+    assert sent_to_plivo["url"] == "https://api.plivo.com/v1/Account/auth-id/Call/"
+    assert sent_to_plivo["body"] == {
+        "to": "+14155550100",
+        "from": "+14065550199",
+        "answer_url": "https://bot.test/answer",
+    }
+    assert sent_to_plivo["authorization"] == "Basic YXV0aC1pZDphdXRoLXRva2Vu"
 
 
 def test_an_inbound_agent_refuses_to_dial():
