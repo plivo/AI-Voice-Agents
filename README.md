@@ -156,11 +156,11 @@ Plivo signs every request with your auth token. The agent checks that signature 
 
 | What you see | Likely cause |
 |---|---|
-| The caller hears an error or nothing, and the agent's terminal shows `403` on `/answer` | `PUBLIC_URL` is not the address Plivo called. The tunnel address changed, or one of the two has a trailing slash or a different path. |
+| The caller hears an error or nothing, and the agent's terminal shows `403` on `/answer` | `PUBLIC_URL` is not the address Plivo called. The tunnel address changed, or one of the two has a trailing slash or a different path. Or `PLIVO_AUTH_TOKEN` is wrong. |
 | No request reaches the agent at all | The tunnel is not running, or the number is not attached to the application. Check with `plivo numbers list`. |
 | The call connects but the agent is silent | A model key is missing or wrong. Run with `LOGURU_LEVEL=DEBUG` to see the provider's error. |
 | `address already in use` at start | Another program has port 8000. Start the agent with `PORT=8010 python ...` and the tunnel with `--url http://localhost:8010`. |
-| `KeyError: 'PLIVO_AUTH_TOKEN'` at start | `.env` was not loaded into the shell. Run the `set -a` line from step 7 again. |
+| `KeyError: 'PUBLIC_URL'` at start | `.env` was not loaded into the shell. Run the `set -a` line from step 7 again. |
 | An India number does not connect | The number has no accepted compliance application. See step 1. |
 
 `plivo voice calls list` and `plivo ask --call-uuid <uuid> "Why did this call fail?"` show Plivo's side of a call.

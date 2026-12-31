@@ -26,11 +26,11 @@ The agent serves these under `public_url`:
 3. Plivo opens the WebSocket and sends the caller's audio. The agent sends its own voice back on the same connection.
 4. When either side hangs up, the stream closes and the call ends. The agent does not send Plivo a hang-up request.
 
-The audio is 8 kHz mu-law, which is phone quality. Your speech-to-text and voice models get and give audio at that rate.
+The audio on the line is 8 kHz mu-law, which is phone quality. Pipecat converts it: your speech-to-text gets 16 kHz, and your voice is asked for 24 kHz.
 
 ## The signature check
 
-Plivo signs each request with your auth token (its V3 signature), and the agent refuses a request without a valid one: `403` on `/answer`, and the WebSocket is closed with code 1008 before it is accepted.
+Plivo signs each request with your auth token (its V3 signature), and the agent refuses a request without a valid one: `403` on `/answer` and on the WebSocket.
 
 The agent builds the signed address from `public_url`, not from the request's Host header, so a proxy in front of it cannot change the result. This is why `public_url` must be exactly the address Plivo calls:
 
