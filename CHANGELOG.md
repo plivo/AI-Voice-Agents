@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 (31 December 2026)
+
+- The README starts from eight example agents: four use cases, each for your own machine and for Pipecat Cloud. They replace the two older examples. They are in the repository, not in the installed package, whose code has not changed.
+
 ## 0.3.0 (31 December 2026)
 
 - `transfer_call` puts the caller through to a person. Call it from a tool of your own.
