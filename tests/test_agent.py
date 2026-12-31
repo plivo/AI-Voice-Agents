@@ -3,6 +3,7 @@
 import json
 import sys
 import threading
+from functools import partial
 from typing import ClassVar
 
 import pytest
@@ -16,7 +17,7 @@ from pipecat.frames.frames import (
     LLMTextFrame,
     TTSAudioRawFrame,
 )
-from pipecat.services.llm_service import LLMService
+from pipecat.services.llm_service import FunctionCallFromLLM, LLMService
 from pipecat.services.plivo.tts import PlivoTTSService
 from pipecat.services.stt_service import STTService
 from pipecat.services.tts_service import TTSService
@@ -51,6 +52,21 @@ class ScriptedLLM(LLMService):
             await self.push_frame(reply)
 
 
+class ToolCallingLLM(ScriptedLLM):
+    """Starts by calling one tool, then talks like ScriptedLLM."""
+
+    def __init__(self, tool, **arguments):
+        super().__init__()
+        self._first_call = (tool, "tool-call-1", arguments)
+
+    async def process_frame(self, frame, direction):
+        if not (isinstance(frame, LLMContextFrame) and self._first_call):
+            return await super().process_frame(frame, direction)
+        await LLMService.process_frame(self, frame, direction)
+        call, self._first_call = FunctionCallFromLLM(*self._first_call, frame.context), None
+        await self.run_function_calls([call])
+
+
 class ToneTTS(TTSService):
     said: ClassVar[list] = []
 
@@ -59,13 +75,13 @@ class ToneTTS(TTSService):
         yield TTSAudioRawFrame(audio=b"\x00\x01" * 800, sample_rate=8000, num_channels=1, context_id=context_id)
 
 
-def make_agent(direction, tts=ToneTTS, public_url="https://bot.test"):
+def make_agent(direction, tts=ToneTTS, public_url="https://bot.test", llm=ScriptedLLM):
     return Agent(
         prompt="Confirm the appointment.",
         direction=direction,
         public_url=public_url,
         stt=SilentSTT,
-        llm=ScriptedLLM,
+        llm=llm,
         tts=tts,
     )
 
@@ -87,6 +103,14 @@ def plivo_credentials(monkeypatch):
 @pytest.fixture
 def agent():
     return make_agent("inbound")
+
+
+@pytest.fixture
+def call_ended():
+    ended = threading.Event()
+    sink = logger.add(lambda line: "Call ended" in line and ended.set())
+    yield ended
+    logger.remove(sink)
 
 
 def test_the_answer_tells_plivo_to_stream_the_call_to_the_public_address(agent):
@@ -194,11 +218,9 @@ def test_dialing_without_a_plivo_credential_names_the_missing_one(monkeypatch):
     ],
 )
 def test_the_agent_speaks_first_knowing_who_called_whom_and_ends_the_call_on_hang_up(
-    direction, told, first_words, public_url, signed_address
+    direction, told, first_words, public_url, signed_address, call_ended
 ):
     ToneTTS.said.clear()
-    call_ended = threading.Event()
-    sink = logger.add(lambda line: "Call ended" in line and call_ended.set())
     agent = make_agent(direction, public_url=public_url)
     with TestClient(agent.app).websocket_connect("/ws", headers=signed(signed_address)) as plivo:
         plivo.send_json(PLIVO_START)
@@ -209,7 +231,6 @@ def test_the_agent_speaks_first_knowing_who_called_whom_and_ends_the_call_on_han
         # Leaving now would let the test client cancel the agent while it is still ending the call.
         hung_up_cleanly = call_ended.wait(timeout=5)
 
-    logger.remove(sink)
     assert hung_up_cleanly
     assert ScriptedLLM.asked[-1][0]["content"].startswith(told)
     assert ToneTTS.said[0] == first_words
@@ -217,6 +238,19 @@ def test_the_agent_speaks_first_knowing_who_called_whom_and_ends_the_call_on_han
     assert played["event"] == "playAudio"
     assert played["media"]["contentType"] == "audio/x-mulaw"
     assert played["streamId"] == "stream-1"
+
+
+def test_the_agent_says_its_goodbye_and_then_leaves_the_call(call_ended):
+    ToneTTS.said.clear()
+    agent = make_agent("inbound", llm=partial(ToolCallingLLM, "end_call", goodbye="See you on Thursday!"))
+
+    with TestClient(agent.app).websocket_connect("/ws", headers=signed("wss://bot.test/ws")) as plivo:
+        plivo.send_json(PLIVO_START)
+        plivo.send_json({"event": "media", "media": {"payload": ""}})
+        left_by_itself = call_ended.wait(timeout=5)
+
+    assert left_by_itself
+    assert ToneTTS.said == ["Hello, thanks for calling.", "See you on Thursday!"]
 
 
 def test_an_outbound_agent_asks_plivo_to_dial(monkeypatch):

@@ -51,10 +51,15 @@ ANSWER_XML = """<?xml version="1.0" encoding="UTF-8"?>
 </Response>"""
 
 
-async def end_call(params: FunctionCallParams) -> None:
-    """End the phone call. Call this only after you have said goodbye."""
+async def end_call(params: FunctionCallParams, goodbye: str) -> None:
+    """Say goodbye and hang up.
+
+    Args:
+        goodbye: The last thing you say to the caller before the line closes, with anything you still have to tell them.
+    """
     await params.result_callback(None, properties=FunctionCallResultProperties(run_llm=False))
-    # Sent downstream so the goodbye already on its way to the caller is played before the call ends.
+    await params.llm.push_frame(TTSSpeakFrame(goodbye))
+    # Follows the goodbye down the pipeline, so the call ends once it is played, or cut off by the caller.
     await params.llm.push_frame(EndWorkerFrame())
 
 
