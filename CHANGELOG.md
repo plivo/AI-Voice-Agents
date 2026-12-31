@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (31 December 2026)
+
+- `transfer_call` puts the caller through to a person. Call it from a tool of your own.
+- The agent can run on a host that accepts the audio stream itself, such as Pipecat Cloud: `agent.talk(websocket)` there, `agent.run(stream_url=...)` on the server that answers Plivo.
+- The agent says its goodbye through `end_call`, which now takes the goodbye as an argument and then hangs up. Before, the agent could say goodbye and stay on the line. Some models can still say goodbye twice: Claude Sonnet 5.5 did in 14 of 60 tries, `gpt-6.1-terra` in none.
+- A caller who stops in the middle of a sentence is asked to go on.
+- If you pass your own `voice_rules`, take over three lines of ours: the one about unfinished sentences, and the last two in place of yours about `end_call`.
+- Pass `turn_strategies` as a function, like `stt` and `llm`. One object shared by all calls let one caller's voice cut off the agent on the other calls.
+- A request larger than any that Plivo sends is refused before it is read in full. Before, a stranger could silence every live call for seconds by sending one.
+
 ## 0.2.2 (16 December 2026)
 
 - An agent whose `public_url` is plain `http://` streams over `ws://` and accepts that signed address, so it can be tested on a local machine without a tunnel.

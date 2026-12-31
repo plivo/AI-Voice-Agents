@@ -119,12 +119,12 @@ No Plivo application is needed for outbound calls: the agent gives Plivo its ans
 
 ## Options
 
-`direction` is required: `"inbound"` answers calls, `"outbound"` places them. `stt` and `llm` are functions because every call needs its own copy of each model.
+`direction` is required: `"inbound"` answers calls, `"outbound"` places them. `stt`, `llm`, `tts` and `turn_strategies` are functions because every call needs its own copy.
 
 | Argument | What it does |
 |---|---|
 | `tts` | The voice. Defaults to Koyal. See below to change the voice or the provider. |
-| `tools` | Your own functions the agent may call, written as Pipecat direct functions. `examples/inbound_receptionist.py` has one. |
+| `tools` | Your own functions the agent may call, written as Pipecat direct functions. `examples/inbound_receptionist.py` has one. Pipecat cancels a tool that is still running when the caller speaks or the call ends, so hand slow work to a task or queue of your own. |
 | `turn_strategies` | How the agent decides the caller has finished speaking. Defaults to Pipecat's local smart-turn model. |
 | `voice_rules` | The rules every phone agent is given before your prompt. See `voice_rules.md`. |
 
@@ -148,9 +148,51 @@ Any other [Pipecat voice service](https://docs.pipecat.ai/server/services/suppor
 tts = lambda: CartesiaTTSService(api_key=os.environ["CARTESIA_API_KEY"], settings=...)
 ```
 
+### Put the caller through to a person
+
+Give the agent a tool that calls `transfer_call`:
+
+```python
+from plivo_agent import transfer_call
+
+
+async def transfer_to_human(params, last_words: str) -> None:
+    """Put the caller through to a person.
+
+    Args:
+        last_words: The last thing you say to the caller before the person's phone rings.
+    """
+    await transfer_call(params, to="+14155550100", last_words=last_words)
+```
+
+The agent says its last words and leaves. Plivo then rings that number, and the person sees your Plivo number. If nobody answers, the call ends, so use a phone that always does.
+
+Keep the number in your code. If the model may choose it, a caller can talk the agent into dialing any number on your bill.
+
+### Run the agent on another host
+
+A host such as [Pipecat Cloud](https://docs.pipecat.ai/pipecat-cloud/introduction) accepts the audio stream itself. There, pass that stream to the agent:
+
+```python
+async def bot(call):
+    await agent.talk(call.websocket)
+```
+
+`agent.talk` does not check who opened the stream, so that host has to. On Pipecat Cloud:
+
+- Set `websocket_auth = "token"` in `pcc-deploy.toml`, or anyone who learns the address can talk to the agent on your bill.
+- Set `PIPECAT_LOG_LEVEL=INFO` and `PCC_WITHHOLD_CONTENT=true` in your Dockerfile, or Pipecat Cloud can keep your prompt and what callers say.
+- If a tool handed work to a task, wait for it before `bot` returns, or it can be lost.
+
+Plivo still asks your own server where to send each call. `stream_url` is your function that returns the address. It cannot be `async`, and with tokens on it has to [ask Pipecat Cloud for a new address on each call](https://docs.pipecat.ai/pipecat-cloud/guides/websocket-authentication):
+
+```python
+agent.run(stream_url=address_for_the_next_call)
+```
+
 ## Only Plivo can reach the agent
 
-Plivo signs every request with your auth token. The agent checks that signature on the answer URL and on the audio stream, and refuses anything else, so a stranger who finds the address cannot start a conversation on your bill. The check uses `public_url`, so it must be the exact address Plivo calls. [docs/plivo.md](docs/plivo.md) has the details.
+Plivo signs every request with your auth token. `agent.run()` checks that signature on the answer URL and on the audio stream, and refuses anything else, so a stranger who finds the address cannot start a conversation on your bill. The check uses `public_url`, so it must be the exact address Plivo calls. [docs/plivo.md](docs/plivo.md) has the details.
 
 ## When it does not work
 
@@ -167,7 +209,7 @@ Plivo signs every request with your auth token. The agent checks that signature 
 
 ## Status
 
-Version 0.2.2 is an early release, [on PyPI](https://pypi.org/project/plivo-voice-agent/). Inbound and outbound calls have been run on live Plivo numbers. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Version 0.3.0 is an early release, [on PyPI](https://pypi.org/project/plivo-voice-agent/). Inbound, outbound and transferred calls have been run on live Plivo numbers. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Earlier examples
 
