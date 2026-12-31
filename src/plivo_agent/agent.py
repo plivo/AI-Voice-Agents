@@ -127,8 +127,14 @@ class Agent:
         self._turn_strategies = turn_strategies
         self.app = self._build_app()
 
-    def run(self, host: str = "0.0.0.0", port: int | None = None) -> None:
-        """Serve calls until the process is stopped, on the port the host platform names in PORT, or 8000."""
+    def run(
+        self, host: str = "0.0.0.0", port: int | None = None, *, stream_url: Callable[[], str] | None = None
+    ) -> None:
+        """Serve calls until the process is stopped, on the port the host platform names in PORT, or 8000.
+
+        If the agent itself runs elsewhere, such as on Pipecat Cloud, stream_url returns the address for each call's audio.
+        """
+        self._stream_url = stream_url or self._stream_url
         logger.remove()
         # Pipecat's DEBUG lines carry the prompt and everything the caller says, so they are off unless asked for.
         logger.add(sys.stderr, level=os.environ.get("LOGURU_LEVEL", "INFO"))
@@ -160,6 +166,7 @@ class Agent:
 
         scheme, address = self._public_url.split("://", 1)
         stream_scheme = "ws" if scheme == "http" else "wss"
+        self._stream_url = lambda: f"{stream_scheme}://{address}{STREAM_PATH}"
         # Plivo signs the stream's own address, and signed its http form until 23 November 2026.
         stream_urls = [f"{signed}://{address}{STREAM_PATH}" for signed in (stream_scheme, "http", "https")]
 
@@ -178,8 +185,8 @@ class Agent:
         @app.api_route(ANSWER_PATH, methods=["GET", "POST"])
         async def answer(request: Request) -> Response:
             await call_from_plivo(request, ANSWER_PATH)
-            xml = ANSWER_XML.format(stream_url=f"{stream_scheme}://{address}{STREAM_PATH}")
-            return Response(xml, media_type="application/xml")
+            stream_url = await asyncio.to_thread(self._stream_url)
+            return Response(ANSWER_XML.format(stream_url=escape(stream_url)), media_type="application/xml")
 
         @app.post(TRANSFER_PATH + "/{person}")
         async def transfer(request: Request, person: str) -> Response:
@@ -193,12 +200,12 @@ class Agent:
             if not is_from_plivo(self._auth_token, stream_urls, websocket.headers):
                 return await websocket.close(code=1008)
             await websocket.accept()
-            await self._talk(websocket)
+            await self.talk(websocket)
 
         return app
 
-    async def _talk(self, websocket: WebSocket) -> None:
-        """Hold one call from Plivo's first message to the hang-up."""
+    async def talk(self, websocket: WebSocket) -> None:
+        """Hold one call, from Plivo's first message to the hang-up. A host that accepts the stream itself calls this."""
         transport, call_id = await self._plivo_transport(websocket)
         for_the_tools = {"transfer": partial(self._transfer, call_id)}
         worker = PipelineWorker(self._pipeline(transport), app_resources=for_the_tools)

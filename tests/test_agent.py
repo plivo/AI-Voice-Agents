@@ -167,10 +167,12 @@ def sent_to_plivo(monkeypatch):
     return sent
 
 
-def test_the_answer_tells_plivo_to_stream_the_call_to_the_public_address(agent):
+def test_the_answer_tells_plivo_to_stream_the_call_to_the_public_address(agent, monkeypatch):
+    monkeypatch.setattr("uvicorn.run", lambda *_, **__: None)
     call = {"To": "+14155550100", "CallUUID": "call-1"}
     headers = signed("https://bot.test/answer", form=call.items())
 
+    agent.run()
     answer = TestClient(agent.app).post("/answer", data=call, headers=headers)
 
     assert 'contentType="audio/x-mulaw;rate=8000"' in answer.text
@@ -192,6 +194,18 @@ def test_an_agent_included_in_another_app_answers_at_its_public_address():
     answer = TestClient(app).post("/voice/answer", headers=signed("https://bot.test/voice/answer"))
 
     assert ">wss://bot.test/voice/ws</Stream>" in answer.text
+
+
+def test_the_answer_sends_each_call_to_the_host_the_agent_runs_on(agent, monkeypatch):
+    keys = iter(["key-1", "key-2"])
+    monkeypatch.setattr("uvicorn.run", lambda *_args, **_kwargs: None)
+
+    agent.run(stream_url=lambda: f"wss://cloud.test/my-agent?a=1&token={next(keys)}")
+    server, headers = TestClient(agent.app), signed("https://bot.test/answer")
+    first, second = (server.post("/answer", headers=headers).text for _ in range(2))
+
+    assert ">wss://cloud.test/my-agent?a=1&amp;token=key-1</Stream>" in first
+    assert ">wss://cloud.test/my-agent?a=1&amp;token=key-2</Stream>" in second
 
 
 def test_a_served_agent_does_not_log_what_is_said_on_calls(agent, monkeypatch, capsys):
